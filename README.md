@@ -30,8 +30,8 @@ PHP, PostgreSQL y Composer no hace falta instalarlos: se ejecutan dentro de los 
 1. Clonar el repositorio:
 
 ```
-git clone https://github.com/tu-usuario/tu-repositorio.git
-cd tu-repositorio
+git clone https://github.com/RubenAmigo/Proyecto-Servidor.git
+cd Proyecto-Servidor
 ```
 
 2. Crear en la raíz un fichero `.env` con este contenido (puedes cambiar los valores):
@@ -108,8 +108,8 @@ Adminer, para consultar la base de datos, está en `http://localhost:8081` (sist
 
 ## Autores y créditos
 
-- [Tu nombre] - [github.com/tu-usuario](https://github.com/tu-usuario)
-- Proyecto del módulo de Desarrollo en Entorno Servidor, 2º DAW, [Tu centro].
+- Rubén Amigó - [github.com/RubenAmigo](https://github.com/RubenAmigo)
+- Proyecto del módulo de Desarrollo en Entorno Servidor, 2º DAW, IES Juan de Garay.
 
 ## Licencia
 
