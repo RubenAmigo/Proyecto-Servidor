@@ -1,4 +1,5 @@
 <?php
+//1. Dependencias
 require_once __DIR__ . '/../../vendor/autoload.php';
 require_once __DIR__ . '/../config/Config.php';
 require_once __DIR__ . '/../services/ProductosService.php';
@@ -10,9 +11,12 @@ use models\User;
 use services\ProductosService;
 use services\UsersService;
 
+//2. Cabecera JSON
 header('Content-Type: application/json; charset=utf-8');
 
-function responder(int $codigo, $datos = null): void
+//3. Funciones auxiliares
+//  3.1 responder()
+function responder(int $codigo, $datos = null): never
 {
     http_response_code($codigo);
     if($datos !== null){
@@ -21,6 +25,7 @@ function responder(int $codigo, $datos = null): void
     exit;
 }
 
+//  3.2 prodcutoToArray()
 function productoToArray(Producto $p): array
 {
     return [
@@ -40,6 +45,36 @@ function productoToArray(Producto $p): array
     ];
 }
 
+//  3.3 autenticar()
+function autenticar(UsersService $usersService): User
+{
+    $usuario    = $_SERVER['PHP_AUTH_USER'] ?? null;
+    $password   = $_SERVER['PHP_AUTH_PW'] ?? null;
+
+    if ($usuario === null || $password === null) {
+        header('WWW-Authenticate: Basic realm="API Productos"');
+        responder(401, ['error' => 'Debes autenticarte']);
+    }
+
+    try {
+        return $usersService->authenticate($usuario, $password);
+    } catch (Exception $e) {
+        header('WWW-Authenticate: Basic realm="API Productos"');
+        responder(401, ['error' => 'Usuario o contraseña incorrectos']);
+    }
+}
+
+//  3.4 exigirAdmin()
+function exigirAdmin(User $user): void
+{
+    if(!in_array('ADMIN', $user->roles ?? [])){
+        responder(403, ['error' => 'No tienes permisos para esta operación']);
+    }
+}
+
+
+//4. Programa Principal
+//  4.1 Servicios, metodo e id
 try {
     $config             = Config::getInstance();
     $productosService   = new ProductosService($config->db);
@@ -55,11 +90,14 @@ if ($id === false) {
     responder(400, ['error' => 'El id debe ser un número entero']);
 }
 
+//  4.2 Enrutador: switch ($metodo)
 try {
     switch($metodo){
         case 'GET':
             if ($id !== null) {
-                // GET ?id=3 -> un producto
+                // GET ?id=3 -> un producto (como details.php: requiere login)
+                autenticar($usersService);
+
                 $producto = $productosService->findById($id);
                 if (!$producto) {
                     responder(404, ['error' => "No existe el producto con id $id"]);

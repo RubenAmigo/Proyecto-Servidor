@@ -1,0 +1,10 @@
+### 1. Sin autenticación: debe dar 401
+GET http://localhost:8080/api/productos.php?id=1
+
+### 2. Usuario y contraseña correctos: debe dar 200
+GET http://localhost:8080/api/productos.php?id=1
+Authorization: Basic user:User1
+
+### 3. Contraseña incorrecta: debe dar 401
+GET http://localhost:8080/api/productos.php?id=1
+Authorization: Basic user:incorrecta
