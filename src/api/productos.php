@@ -40,11 +40,46 @@ function productoToArray(Producto $p): array
     ];
 }
 
+try {
+    $config             = Config::getInstance();
+    $productosService   = new ProductosService($config->db);
+    $usersService       = new UsersService($config->db);
+}catch (Throwable $e){
+    responder(500, ['error' => 'No se ha podido conectar con la base de datos']);
+}
 
+$metodo = $_SERVER['REQUEST_METHOD'];
+$id     = isset($_GET['id']) ? filter_var($_GET['id'], FILTER_VALIDATE_INT) : null;
 
+if ($id === false) {
+    responder(400, ['error' => 'El id debe ser un número entero']);
+}
 
+try {
+    switch($metodo){
+        case 'GET':
+            if ($id !== null) {
+                // GET ?id=3 -> un producto
+                $producto = $productosService->findById($id);
+                if (!$producto) {
+                    responder(404, ['error' => "No existe el producto con id $id"]);
+                }
+                responder(200, productoToArray($producto));
+            }
 
+            //GET sin id -> listado, con búsqueda opcional
+            $buscar     = $_GET['buscar'] ?? null;
+            $productos  = $productosService->findAllWithCategoryName($buscar);
+            responder(200, array_map('productoToArray', $productos));
+            break;
 
-
+        default:
+            header('Allow: GET, POST, PUT, DELETE');
+            responder(405, ['error' => "Método $metodo no permitido"]);
+    }
+}catch (Throwable $e){
+    //Nunca enseñamos el error interno al cliente (seguridad)
+    responder(500, ['error' => 'Error interno del servidor']);
+}
 
 ?>
