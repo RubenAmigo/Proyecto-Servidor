@@ -12,7 +12,7 @@ Authorization: Basic user:incorrecta
 ### 4. Pruebas de enrutador. Crear, modificar y eliminar.
 @url = http://localhost:8080/api/productos.php
 @categoria = d69cf3db-b77d-4181-b3cd-5ca8107fb6a9
-@id = 10
+@id = 8
 
 ### 1. Listado: copia de aquí un categoriaId
 GET {{url}}
