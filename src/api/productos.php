@@ -72,6 +72,46 @@ function exigirAdmin(User $user): void
     }
 }
 
+//  3.5 leerJSON
+function leerJson(): array
+{
+    $cuerpo = file_get_contents('php://input');
+    $datos  = json_decode($cuerpo, true);
+
+    if (!is_array($datos)) {
+        responder(400, ['error' => 'El cuerpo de la petición debe ser un JSON válido']);
+    }
+    return $datos;
+}
+
+//  3.6 validarProducto
+function validarProducto(array $d): array
+{
+    $errores = [];
+
+    if (!is_string($d['juego'] ?? null) || trim($d['juego']) === '') {
+        $errores['juego'] = 'El nombre del juego es obligatorio';
+    }
+    if (!is_string($d['consola'] ?? null) || trim($d['consola']) === '') {
+        $errores['consola'] = 'La consola es obligatoria';
+    }
+    if (isset($d['descripcion']) && !is_string($d['descripcion'])) {
+        $errores['descripcion'] = 'La descripción debe ser un texto';
+    }
+    if (!isset($d['precio']) || !is_numeric($d['precio']) || $d['precio'] < 0) {
+        $errores['precio'] = 'El precio debe ser un número mayor o igual que 0';
+    }
+    if (!isset($d['stock']) || is_array($d['stock'])
+        || filter_var($d['stock'], FILTER_VALIDATE_INT) === false || $d['stock'] < 0) {
+        $errores['stock'] = 'El stock debe ser un número entero mayor o igual que 0';
+    }
+    // La categoría es opcional, pero si viene debe tener formato UUID
+    if (!empty($d['categoria_id']) && (!is_string($d['categoria_id'])
+        || !preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $d['categoria_id']))) {
+        $errores['categoria_id'] = 'La categoría debe ser un UUID válido';
+    }
+    return $errores;
+}
 
 //4. Programa Principal
 //  4.1 Servicios, metodo e id
@@ -109,6 +149,84 @@ try {
             $buscar     = $_GET['buscar'] ?? null;
             $productos  = $productosService->findAllWithCategoryName($buscar);
             responder(200, array_map('productoToArray', $productos));
+            break;
+        
+        //  4.3 POST
+        case 'POST':
+             // Primero ¿quién eres? (401) y después ¿eres ADMIN? (403)
+            exigirAdmin(autenticar($usersService));
+
+            // Leemos y validamos el JSON (400 / 422)
+            $datos   = leerJson();
+            $errores = validarProducto($datos);
+            if ($errores) {
+                responder(422, ['error' => 'Datos no válidos', 'detalles' => $errores]);
+            }
+
+            // Creamos el Producto vacío y lo rellenamos con el método mágico __set
+            $producto = new Producto();
+            $producto->juego       = trim($datos['juego']);
+            $producto->consola      = trim($datos['consola']);
+            $producto->descripcion = trim($datos['descripcion'] ?? '');
+            $producto->precio      = (float) $datos['precio'];
+            $producto->stock       = (int) $datos['stock'];
+            $producto->categoriaId = $datos['categoria_id'] ?? null;
+
+            // save() es el mismo método que usa create.php:
+            // genera el uuid, pone la imagen por defecto y las fechas
+            $productosService->save($producto);
+
+            // lastInsertId() nos da el id que acaba de asignar la base de datos.
+            // Volvemos a leer el producto para devolverlo completo
+            $nuevoId = (int) $config->db->lastInsertId();
+            header("Location: productos.php?id=$nuevoId");   // dónde está el recurso nuevo
+            responder(201, productoToArray($productosService->findById($nuevoId)));
+            break;
+
+        //  4.4 PUT
+        case 'PUT':
+            exigirAdmin(autenticar($usersService));
+
+            if ($id === null) {
+                responder(400, ['error' => 'Falta el id del producto (?id=)']);
+            }
+            $producto = $productosService->findById($id);
+            if (!$producto) {
+                responder(404, ['error' => "No existe el producto con id $id"]);
+            }
+
+            $datos   = leerJson();
+            $errores = validarProducto($datos);
+            if ($errores) {
+                responder(422, ['error' => 'Datos no válidos', 'detalles' => $errores]);
+            }
+
+            $producto->juego       = trim($datos['juego']);
+            $producto->consola      = trim($datos['consola']);
+            $producto->descripcion = trim($datos['descripcion'] ?? '');
+            $producto->precio      = (float) $datos['precio'];
+            $producto->stock       = (int) $datos['stock'];
+            $producto->categoriaId = $datos['categoria_id'] ?? $producto->categoriaId;
+
+            $productosService->update($producto);
+
+            // Volvemos a leerlo para devolver los datos actualizados
+            responder(200, productoToArray($productosService->findById($id)));
+            break;
+
+        //  4.5 DELETE
+        case 'DELETE':
+            exigirAdmin(autenticar($usersService));
+
+            if ($id === null) {
+                responder(400, ['error' => 'Falta el id del producto (?id=)']);
+            }
+            if (!$productosService->findById($id)) {
+                responder(404, ['error' => "No existe el producto con id $id"]);
+            }
+
+            $productosService->deleteById($id);
+            responder(204);   // 204 No Content: borrado, sin cuerpo
             break;
 
         default:

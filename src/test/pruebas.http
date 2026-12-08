@@ -8,3 +8,47 @@ Authorization: Basic user:User1
 ### 3. Contraseña incorrecta: debe dar 401
 GET http://localhost:8080/api/productos.php?id=1
 Authorization: Basic user:incorrecta
+
+### 4. Pruebas de enrutador. Crear, modificar y eliminar.
+@url = http://localhost:8080/api/productos.php
+@categoria = d69cf3db-b77d-4181-b3cd-5ca8107fb6a9
+@id = 10
+
+### 1. Listado: copia de aquí un categoriaId
+GET {{url}}
+
+### 2. Crear (201)
+POST {{url}}
+Authorization: Basic admin:Admin1
+Content-Type: application/json
+
+{
+    "juego": "Zelda",
+    "consola": "Switch",
+    "descripcion": "Producto de prueba",
+    "precio": 49.99,
+    "stock": 5,
+    "categoria_id": "{{categoria}}"
+}
+
+### 3. Modificar (200)
+PUT {{url}}?id={{id}}
+Authorization: Basic admin:Admin1
+Content-Type: application/json
+
+{
+    "juego": "Zelda",
+    "consola": "Switch",
+    "descripcion": "Producto modificado",
+    "precio": 39.99,
+    "stock": 3,
+    "categoria_id": "{{categoria}}"
+}
+
+### 4. Eliminar (204 y, al repetir, 404)
+DELETE {{url}}?id={{id}}
+Authorization: Basic admin:Admin1
+
+### 5. Usuario sin permisos (403)
+DELETE {{url}}?id={{id}}
+Authorization: Basic user:User1
