@@ -1,5 +1,7 @@
 # CRUD de Productos - Tienda de Videojuegos
 
+Repositorio de GitHub: [github.com/RubenAmigo/Proyecto-Servidor](https://github.com/RubenAmigo/Proyecto-Servidor)
+
 ## Descripción
 
 Aplicación web en PHP puro (sin frameworks) para gestionar el catálogo de una tienda de videojuegos. No tiene carrito ni compra: cualquier visitante puede consultar los productos y solo los administradores pueden modificarlos.
@@ -61,15 +63,15 @@ La base de datos se crea e importa sola desde `database/init.sql` la primera vez
 
 ## Uso básico
 
-Abre `http://localhost` (o `http://localhost:APP_PORT` si has cambiado el puerto).
+Abre `http://localhost:8080` (o el puerto que pongas en `APP_PORT`).
 
 Usuarios de prueba:
 
-| Usuario | Clave    | Rol                         |
-|---------|----------|-----------------------------|
-| admin   | Admin1   | ADMIN (puede editar)        |
-| user    | User1    | USER (solo consulta)        |
-| test    | test     | USER (solo consulta)        |
+| Usuario | Clave    | Rol                  |
+|---------|----------|----------------------|
+| admin   | Admin1   | ADMIN (puede editar) |
+| user    | User1    | USER (solo consulta) |
+| test    | test1234 | USER (solo consulta) |
 
 Navegación principal:
 
@@ -78,6 +80,148 @@ Navegación principal:
 - **Login / Logout**: inicio y cierre de sesión. Si un usuario sin rol `ADMIN` intenta modificar algo, recibe un aviso de falta de permisos.
 
 Adminer, para consultar la base de datos, está en `http://localhost:8081` (sistema PostgreSQL, servidor `postgres-db`, con los datos del `.env`).
+
+## Resumen de lo realizado
+
+**Parte web (aplicación con sesiones)**
+
+- Listado con buscador, detalle, alta, edición, borrado y cambio de imagen de productos, con login y roles `ADMIN` / `USER`.
+
+**API REST (carpeta `src/api/`)**
+
+- `productos.php`: GET (listado, búsqueda y producto por id), POST, PUT y DELETE, con autenticación HTTP Basic, permisos por rol y validación de datos.
+- **Ampliación 1:** PATCH en `productos.php`, modifica solo los campos enviados (responde 200, 422 y 403).
+- **Ampliación 2:** DELETE borra también la imagen subida del producto de `src/uploads/`.
+- **Ampliación 3:** `categorias.php`, API de categorías de solo lectura (responde 200 en listado y por nombre, 404 y 405).
+- **Ampliación 4:** `.htaccess` con URLs bonitas; `/api/productos/3` funciona igual que `/api/productos.php?id=3`.
+
+**Pruebas**
+
+- `src/test/api-productos.http`: 30 pruebas con REST Client (las 20 básicas y las de las ampliaciones). Resultados en este Readme.
+
+## API REST de productos
+
+Permite listar, consultar, crear, modificar y eliminar productos. Recibe y devuelve datos en formato JSON.
+
+- URL base: `http://localhost:8080/api/productos.php` (el puerto debe coincidir con `APP_PORT` del fichero `.env`)
+- Repositorio: [github.com/RubenAmigo/Proyecto-Servidor](https://github.com/RubenAmigo/Proyecto-Servidor)
+
+### Endpoints y permisos
+
+Se usa autenticación HTTP Basic.
+
+| Método | URL             | Permiso     | Respuesta correcta         |
+|--------|-----------------|-------------|----------------------------|
+| GET    | `productos.php` | Público     | 200, lista de productos    |
+| GET    | `?buscar=texto` | Público     | 200, lista filtrada        |
+| GET    | `?id=N`         | Autenticado | 200, un producto           |
+| POST   | `productos.php` | ADMIN       | 201, producto creado       |
+| PUT    | `?id=N`         | ADMIN       | 200, producto modificado   |
+| PATCH  | `?id=N`         | ADMIN       | 200, producto modificado   |
+| DELETE | `?id=N`         | ADMIN       | 204, sin contenido         |
+
+`PATCH` modifica solo los campos enviados; el resto se conserva. Ejemplo: `{ "precio": 15.5 }`.
+
+`DELETE` borra también la imagen subida del producto (`src/uploads/`).
+
+### Datos para POST y PUT
+
+| Campo          | Obligatorio | Validación                   |
+|----------------|:-----------:|------------------------------|
+| `juego`        | Sí          | Texto no vacío               |
+| `consola`      | Sí          | Texto no vacío               |
+| `descripcion`  | No          | Texto                        |
+| `precio`       | Sí          | Número mayor o igual que 0   |
+| `stock`        | Sí          | Entero mayor o igual que 0   |
+| `categoria_id` | No          | UUID de una categoría        |
+
+En PUT, si no se envía `categoria_id`, se conserva la que tenía. Si no se envía `descripcion`, queda vacía.
+
+### Códigos de error
+
+| Código | Significado                                                  |
+|:------:|--------------------------------------------------------------|
+| 400    | Id no entero, falta el id o el cuerpo no es un JSON válido   |
+| 401    | Falta la autenticación o las credenciales son incorrectas    |
+| 403    | El usuario no es administrador                               |
+| 404    | No existe el producto                                        |
+| 405    | Método no permitido                                          |
+| 422    | Datos no válidos                                             |
+| 500    | Error de conexión o error interno del servidor               |
+
+## API de categorías
+
+URL: `http://localhost:8080/api/categorias.php`. Es de solo lectura y pública.
+
+| Método | URL                | Respuesta                |
+|--------|--------------------|--------------------------|
+| GET    | `categorias.php`   | 200, lista de categorías |
+| GET    | `?nombre=CARRERAS` | 200, una categoría       |
+| GET    | `?nombre=NOEXISTE` | 404                      |
+| Otros  | `categorias.php`   | 405                      |
+
+El nombre debe escribirse exactamente como está guardado (mayúsculas y tildes incluidas).
+
+## URLs bonitas
+
+El archivo `src/api/.htaccess` usa `mod_rewrite` de Apache:
+
+| URL bonita          | Equivale a                    |
+|---------------------|-------------------------------|
+| `/api/productos`    | `/api/productos.php`          |
+| `/api/productos/3`  | `/api/productos.php?id=3`     |
+
+Funcionan con los mismos métodos y permisos. Requieren el módulo `mod_rewrite`, que ya activa el Dockerfile (`a2enmod rewrite`).
+
+## Cómo probar la API
+
+1. Levantar los contenedores (ver Instalación).
+2. Instalar en VS Code la extensión **REST Client** (Huachao Mao).
+3. Abrir el archivo `src/test/api-productos.http`.
+4. Comprobar que `@baseUrl`, `@apiUrl` y `@categoriaPC` son correctos.
+5. Pulsar **Send Request** en cada prueba, en orden.
+
+Las pruebas 13 y 16 a 19 usan el id del producto creado en la 08, y las 22 a 26 el creado en la 21.
+
+## Tabla de pruebas
+
+| Nº | Prueba                              | Credenciales   | Código esperado | Código obtenido |
+|----|-------------------------------------|----------------|:---------------:|:---------------:|
+| 01 | GET listado                         | Ninguna        | 200 | 200 |
+| 02 | GET `?buscar=nike`                  | Ninguna        | 200 | 200 |
+| 03 | GET `?id=2`                         | Ninguna        | 401 | 401 |
+| 04 | GET `?id=2`                         | user / User1   | 200 | 200 |
+| 05 | GET `?id=9999`                      | user / User1   | 404 | 404 |
+| 06 | GET `?id=abc`                       | Ninguna        | 400 | 400 |
+| 07 | GET `?id=2`                         | user / mala    | 401 | 401 |
+| 08 | POST con datos correctos            | admin / Admin1 | 201 | 201 |
+| 09 | POST                                | user / User1   | 403 | 403 |
+| 10 | POST                                | Ninguna        | 401 | 401 |
+| 11 | POST con juego vacío y precio < 0   | admin / Admin1 | 422 | 422 |
+| 12 | POST con texto que no es JSON       | admin / Admin1 | 400 | 400 |
+| 13 | PUT `?id=` (producto creado)        | admin / Admin1 | 200 | 200 |
+| 14 | PUT sin `?id=`                      | admin / Admin1 | 400 | 400 |
+| 15 | PUT `?id=9999`                      | admin / Admin1 | 404 | 404 |
+| 16 | PUT `?id=` (producto creado)        | user / User1   | 403 | 403 |
+| 17 | DELETE `?id=` (producto creado)     | user / User1   | 403 | 403 |
+| 18 | DELETE `?id=` (producto creado)     | admin / Admin1 | 204 | 204 |
+| 19 | DELETE del mismo id otra vez        | admin / Admin1 | 404 | 404 |
+| 20 | OPTIONS                             | Ninguna        | 405 | 405 |
+
+### Pruebas de las ampliaciones
+
+| Nº | Ampliación | Prueba                    | Credenciales   | Código esperado | Código obtenido |
+|----|:----------:|---------------------------|----------------|:---------------:|:---------------:|
+| 21 | -          | POST producto temporal    | admin / Admin1 | 201 | 201 |
+| 22 | 1          | PATCH solo el precio      | admin / Admin1 | 200 | 200 |
+| 23 | 1          | PATCH precio negativo     | admin / Admin1 | 422 | 422 |
+| 24 | 1          | PATCH                     | user / User1   | 403 | 403 |
+| 25 | 4          | GET `/api/productos/{id}` | user / User1   | 200 | 200 |
+| 26 | 2          | DELETE (borra la imagen)  | admin / Admin1 | 204 | 204 |
+| 27 | 3          | GET `categorias.php`      | Ninguna        | 200 | 200 |
+| 28 | 3          | GET `?nombre=CARRERAS`    | Ninguna        | 200 | 200 |
+| 29 | 3          | GET `?nombre=NOEXISTE`    | Ninguna        | 404 | 404 |
+| 30 | 3          | DELETE `categorias.php`   | Ninguna        | 405 | 405 |
 
 ## Estructura del proyecto
 
@@ -100,6 +244,11 @@ Adminer, para consultar la base de datos, está en `http://localhost:8081` (sist
       |-- login.php / logout.php  Autenticación
       |-- header.php / footer.php Cabecera y pie comunes
       |-- img.php            Sirve las imágenes y el favicon
+      |-- api/               API REST
+      |     |-- productos.php    GET, POST, PUT, PATCH y DELETE
+      |     |-- categorias.php   Categorías (solo lectura)
+      |     `-- .htaccess        URLs bonitas (/api/productos/3)
+      |-- test/              Pruebas de la API (api-productos.http)
       |-- config/            Configuración y conexión PDO
       |-- models/            Producto, Categoria y User
       |-- services/          Acceso a datos y gestión de sesión
