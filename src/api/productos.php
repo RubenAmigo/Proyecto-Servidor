@@ -214,23 +214,73 @@ try {
             responder(200, productoToArray($productosService->findById($id)));
             break;
 
-        //  4.5 DELETE
+        //  4.5 PATCH (Ampliación 1): modifica solo los campos enviados
+        case 'PATCH':
+            exigirAdmin(autenticar($usersService));
+
+            if ($id === null) {
+                responder(400, ['error' => 'Falta el id del producto (?id=)']);
+            }
+            $producto = $productosService->findById($id);
+            if (!$producto) {
+                responder(404, ['error' => "No existe el producto con id $id"]);
+            }
+
+            $datos = leerJson();
+
+            // Juntamos lo que ya hay con lo enviado (lo enviado gana)
+            // para poder reutilizar validarProducto()
+            $actual = [
+                'juego'        => $producto->juego,
+                'consola'      => $producto->consola,
+                'descripcion'  => $producto->descripcion,
+                'precio'       => $producto->precio,
+                'stock'        => $producto->stock,
+                'categoria_id' => $producto->categoriaId,
+            ];
+            $completo = array_merge($actual, $datos);
+
+            $errores = validarProducto($completo);
+            if ($errores) {
+                responder(422, ['error' => 'Datos no válidos', 'detalles' => $errores]);
+            }
+
+            $producto->juego       = trim($completo['juego']);
+            $producto->consola     = trim($completo['consola']);
+            $producto->descripcion = trim($completo['descripcion'] ?? '');
+            $producto->precio      = (float) $completo['precio'];
+            $producto->stock       = (int) $completo['stock'];
+            // Si llega vacía, se conserva la categoría que tenía
+            $producto->categoriaId = !empty($completo['categoria_id'])
+                ? $completo['categoria_id']
+                : $producto->categoriaId;
+
+            $productosService->update($producto);
+            responder(200, productoToArray($productosService->findById($id)));
+            break;
+
+        //  4.6 DELETE
         case 'DELETE':
             exigirAdmin(autenticar($usersService));
 
             if ($id === null) {
                 responder(400, ['error' => 'Falta el id del producto (?id=)']);
             }
-            if (!$productosService->findById($id)) {
+            $producto = $productosService->findById($id);
+            if (!$producto) {
                 responder(404, ['error' => "No existe el producto con id $id"]);
             }
 
-            $productosService->deleteById($id);
+            // Ampliación 2: si se borra el registro, se borra también su imagen.
+            // deleteImageFile() ignora las URLs externas (imagen por defecto)
+            if ($productosService->deleteById($id)) {
+                $config->deleteImageFile($producto->imagen);
+            }
             responder(204);   // 204 No Content: borrado, sin cuerpo
             break;
 
         default:
-            header('Allow: GET, POST, PUT, DELETE');
+            header('Allow: GET, POST, PUT, PATCH, DELETE');
             responder(405, ['error' => "Método $metodo no permitido"]);
     }
 }catch (Throwable $e){

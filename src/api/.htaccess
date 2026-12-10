@@ -1,0 +1,9 @@
+# Ampliación 4: URLs bonitas
+RewriteEngine On
+
+# /api/productos/3  ->  /api/productos.php?id=3
+# QSA conserva otros parámetros que vengan en la URL
+RewriteRule ^productos/([^/]+)/?$ productos.php?id=$1 [L,QSA]
+
+# /api/productos  ->  /api/productos.php
+RewriteRule ^productos/?$ productos.php [L,QSA]

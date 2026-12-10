@@ -37,7 +37,7 @@ cd Proyecto-Servidor
 2. Crear en la raíz un fichero `.env` con este contenido (puedes cambiar los valores):
 
 ```
-APP_PORT=80
+APP_PORT=8080
 POSTGRES_HOST=postgres-db
 POSTGRES_PORT=5432
 POSTGRES_DB=tienda
@@ -68,8 +68,8 @@ Usuarios de prueba:
 | Usuario | Clave    | Rol                         |
 |---------|----------|-----------------------------|
 | admin   | Admin1   | ADMIN (puede editar)        |
-| user    | User1234 | USER (solo consulta)        |
-| test    | test1234 | USER (solo consulta)        |
+| user    | User1    | USER (solo consulta)        |
+| test    | test     | USER (solo consulta)        |
 
 Navegación principal:
 
