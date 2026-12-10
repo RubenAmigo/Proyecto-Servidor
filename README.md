@@ -71,7 +71,8 @@ Usuarios de prueba:
 |---------|----------|----------------------|
 | admin   | Admin1   | ADMIN (puede editar) |
 | user    | User1    | USER (solo consulta) |
-| test    | test1234 | USER (solo consulta) |
+| test    | Test1    | USER (solo consulta) |
+| otro    | Otro1    | Sin rol asignado (solo consulta) |
 
 Navegación principal:
 
@@ -80,6 +81,83 @@ Navegación principal:
 - **Login / Logout**: inicio y cierre de sesión. Si un usuario sin rol `ADMIN` intenta modificar algo, recibe un aviso de falta de permisos.
 
 Adminer, para consultar la base de datos, está en `http://localhost:8081` (sistema PostgreSQL, servidor `postgres-db`, con los datos del `.env`).
+
+## Desarrollo de la tienda: apartados implementados
+
+### 1. Funcionalidad principal: CRUD de productos
+
+Toda la lógica de base de datos está en `services/ProductosService.php`. Las páginas (`index.php`, `create.php`...) no escriben SQL: llaman a sus métodos.
+
+- **Leer (público):** `index.php` lista los productos con un buscador por juego o consola (sin distinguir mayúsculas) y `details.php` muestra el detalle de uno, con el nombre de su categoría.
+- **Crear (ADMIN):** `create.php`. Valida los datos en el servidor y, si hay errores, los muestra bajo cada campo. Al guardar se genera un `uuid` y se pone una imagen por defecto.
+- **Modificar (ADMIN):** `update.php`, con las mismas validaciones. `update-image.php` y `update_image_file.php` permiten subir la imagen.
+- **Eliminar (ADMIN):** `delete.php` pide confirmación, borra la imagen subida del disco y después la fila de la base de datos.
+- Tras cada operación se muestra un mensaje que aparece una sola vez (mensajes *flash* guardados en la sesión).
+
+### 2. Gestión de categorías y productos
+
+- Cada producto pertenece a una categoría (ACCIÓN, CARRERAS, AVENTURAS, PUZZLES, OTROS). Se guarda su id (UUID) y las consultas la unen con la tabla de categorías (`LEFT JOIN`) para mostrar su nombre.
+- `services/CategoriasService.php` ofrece `findAll()` y `findByName()`.
+- Al crear o editar un producto se comprueba que la categoría elegida existe de verdad.
+- Las categorías también se consultan desde la API (`api/categorias.php`).
+- **Imágenes:** JPEG o PNG, máximo 2 MB. El archivo se guarda en `src/uploads/` con el uuid del producto como nombre y se muestra a través de `img.php`. Si se cambia o se borra, la imagen anterior se elimina del disco.
+
+### 3. Usuarios, sesiones y roles
+
+- Tablas `usuarios` y `user_roles`. Un usuario puede tener varios roles: `admin` tiene USER y ADMIN; `user` y `test` solo USER.
+- **Login** (`login.php`): `UsersService::authenticate()` busca al usuario y comprueba la contraseña con `password_verify()` contra el hash guardado. Si algo falla, lanza una excepción y se muestra un mensaje genérico.
+- **Sesiones** (`services/SessionService.php`):
+  - Guarda en `$_SESSION` si hay login, el usuario y sus roles.
+  - Regenera el id de sesión al iniciar sesión.
+  - La sesión caduca tras 1 hora de inactividad.
+  - Logout (`logout.php`) vacía la sesión, la destruye y borra su cookie.
+  - Cuenta las visitas de la sesión y, con una cookie de un año, muestra la fecha del último login.
+- **Roles:** `SessionService::isAdmin()` comprueba el rol ADMIN. Solo un ADMIN puede crear, modificar, cambiar la imagen o eliminar. Un USER o un invitado (sin login) solo puede consultar.
+- La API usa los mismos usuarios con autenticación HTTP Basic.
+
+### 4. Base de datos
+
+- PostgreSQL 12, accedida con PDO. `Config.php` (patrón singleton) lee la configuración del archivo `.env` y activa las excepciones de PDO.
+- `database/init.sql` crea las tablas y carga los datos de ejemplo:
+
+| Tabla        | Contenido                                                                                              |
+|--------------|--------------------------------------------------------------------------------------------------------|
+| `productos`  | id (autoincremental), uuid único, juego, consola, descripcion, imagen, precio, stock, fechas e is_deleted. Clave foránea a `categorias` |
+| `categorias` | id (UUID), nombre único, fechas e is_deleted                                                           |
+| `usuarios`   | id, username y email únicos, contraseña cifrada                                                        |
+| `user_roles` | usuario y rol. Clave foránea a `usuarios`                                                              |
+
+- Se ejecuta sola la primera vez que arranca el contenedor.
+- Adminer (puerto 8081) permite consultar los datos.
+
+### 5. Seguridad
+
+**Autenticación (¿quién eres?)**
+
+- Las contraseñas no se guardan en claro, sino cifradas, y se comprueban con `password_verify()`.
+- El mensaje de error no dice si falló el usuario o la contraseña.
+- La sesión se regenera al entrar y caduca por inactividad.
+
+**Autorización (¿qué puedes hacer?)**
+
+- El rol se comprueba en el servidor, al principio de cada página de modificación. No basta con ocultar botones.
+- En la API se distingue 401 (no identificado) de 403 (identificado pero sin permiso). Las comprobaciones van antes de tocar datos.
+
+**Ataques habituales**
+
+- **Inyección SQL:** todas las consultas son preparadas y los valores del usuario se pasan aparte con `bindParam` o `bindValue`.
+- **XSS:** todo lo que se muestra en pantalla pasa por la función `e()`, que usa `htmlspecialchars()`.
+- **Validación** en el servidor de todos los datos (precio, stock, categoría...). Los ids se validan con `filter_var()`.
+- **Subida de archivos:** se comprueba el tipo real del archivo (no solo la extensión), solo JPEG o PNG, tamaño máximo, y el nombre lo genera el servidor. `img.php` usa `basename()` y una lista de extensiones permitidas para que no se pueda pedir otra ruta.
+- La API no enseña errores internos: devuelve un 500 genérico.
+
+**Configuración**
+
+- El archivo `.env` (con las claves de la base de datos) está en `.gitignore` y no se sube a GitHub.
+
+### 6. Requisitos para ejecutar la tienda
+
+Git y Docker con Docker Compose. Los pasos están en [Instalación](#instalación). La web queda en `http://localhost:8080` y la API en `http://localhost:8080/api/productos.php`.
 
 ## Resumen de lo realizado
 
