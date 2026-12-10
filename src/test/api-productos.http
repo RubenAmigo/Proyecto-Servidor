@@ -18,7 +18,7 @@
 GET {{baseUrl}}
 
 ### 02 Buscar "nike" (invitado) -> 200
-GET {{baseUrl}}?buscar=Pragmata
+GET {{baseUrl}}?buscar=nike
 
 ### 03 Ver producto sin login -> 401
 GET {{baseUrl}}?id=2
@@ -144,3 +144,73 @@ Authorization: Basic admin:Admin1
 
 ### 20 Método no permitido -> 405 (fíjate en la cabecera Allow)
 OPTIONS {{baseUrl}}
+
+#####################################################################
+#  6. AMPLIACIONES  (lanzar en orden)
+#####################################################################
+
+@apiUrl = http://localhost:8080/api
+
+### 21 Crear producto para las ampliaciones -> 201
+# @name ampliacion
+POST {{baseUrl}}
+Authorization: Basic admin:Admin1
+Content-Type: application/json
+
+{ 
+    "juego": "Prueba PATCH", 
+    "consola": "PC", 
+    "descripcion": "Temporal", 
+    "precio": 10, 
+    "stock": 2, 
+    "categoria_id": "{{categoriaPC}}" 
+}
+
+### 22 PATCH solo el precio -> 200 (el resto no cambia)
+PATCH {{baseUrl}}?id={{ampliacion.response.body.$.id}}
+Authorization: Basic admin:Admin1
+Content-Type: application/json
+
+{ 
+    "precio": 15.5 
+}
+
+### 23 PATCH con precio negativo -> 422
+PATCH {{baseUrl}}?id={{ampliacion.response.body.$.id}}
+Authorization: Basic admin:Admin1
+Content-Type: application/json
+
+{ 
+    "precio": -1 
+}
+
+### 24 PATCH como USER -> 403
+PATCH {{baseUrl}}?id={{ampliacion.response.body.$.id}}
+Authorization: Basic user:User1
+Content-Type: application/json
+
+{
+    "precio": 1 
+}
+
+### 25 URL bonita -> 200 (igual que ?id=)
+GET {{apiUrl}}/productos/{{ampliacion.response.body.$.id}}
+Authorization: Basic user:User1
+
+### 26 DELETE (borra también la imagen subida) -> 204
+# Para comprobar la imagen: antes de lanzarla, súbele una imagen desde la web
+# y mira que el archivo desaparece de src/uploads/
+DELETE {{baseUrl}}?id={{ampliacion.response.body.$.id}}
+Authorization: Basic admin:Admin1
+
+### 27 Listado de categorías -> 200
+GET {{apiUrl}}/categorias.php
+
+### 28 Categoría por nombre -> 200
+GET {{apiUrl}}/categorias.php?nombre=CARRERAS
+
+### 29 Categoría inexistente -> 404
+GET {{apiUrl}}/categorias.php?nombre=NOEXISTE
+
+### 30 Método no permitido en categorías -> 405
+DELETE {{apiUrl}}/categorias.php
